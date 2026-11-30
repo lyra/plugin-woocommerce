@@ -106,7 +106,7 @@ class Payzen_WC_Subscriptions_Subscriptions_Handler implements Payzen_Subscripti
      */
     public function subscription_info($order)
     {
-        $order_id = wcs_get_objects_property($order, 'id');
+        $order_id = $order->get_id();
 
         $old_payment_method = get_transient('payzensubscription_change_payment_' . $order_id);
         $is_payment_change = $old_payment_method ? true : false;
@@ -130,7 +130,7 @@ class Payzen_WC_Subscriptions_Subscriptions_Handler implements Payzen_Subscripti
         } else {
             // Otherwise the order is $order.
             if (wcs_cart_contains_failed_renewal_order_payment() ||
-                false !== WC_Subscriptions_Renewal_Order::get_failed_order_replaced_by(wcs_get_objects_property($order, 'id'))) {
+                false !== WC_Subscriptions_Renewal_Order::get_failed_order_replaced_by($order->get_id())) {
                 $subscriptions = wcs_get_subscriptions_for_renewal_order($order);
             } else {
                 $subscriptions = wcs_get_subscriptions_for_order($order);
@@ -253,6 +253,18 @@ class Payzen_WC_Subscriptions_Subscriptions_Handler implements Payzen_Subscripti
                 $subscription->payment_complete();
             }
         } else {
+            self::subscription_payment_failed($subscription, $order);
+        }
+    }
+
+    /**
+     * Record a failed payment on the subscription, using the non-deprecated API when available.
+     */
+    private static function subscription_payment_failed($subscription, $related_order)
+    {
+        if (method_exists($subscription, 'payment_failed_for_related_order')) {
+            $subscription->payment_failed_for_related_order('on-hold', $related_order);
+        } else {
             $subscription->payment_failed();
         }
     }
@@ -266,7 +278,7 @@ class Payzen_WC_Subscriptions_Subscriptions_Handler implements Payzen_Subscripti
         $subscriptions = wcs_get_subscriptions_for_order($order);
         $subscription = reset($subscriptions); // Get first subscription.
 
-        if (wcs_get_objects_property($subscription, 'payment_method') !== 'payzensubscription') {
+        if ($subscription->get_payment_method() !== 'payzensubscription') {
             // Update payment method in order.
             $payzen_subscription = new WC_Gateway_PayzenSubscription();
 
@@ -334,7 +346,7 @@ class Payzen_WC_Subscriptions_Subscriptions_Handler implements Payzen_Subscripti
                     }
                 } else {
                     // Payment failed or pending.
-                    $subscription->payment_failed();
+                    self::subscription_payment_failed($subscription, $renewal_order);
                 }
             } catch (Exception $e) {
                 $subscription->add_order_note($e->getMessage());
@@ -351,7 +363,7 @@ class Payzen_WC_Subscriptions_Subscriptions_Handler implements Payzen_Subscripti
         list($subscription) = func_get_args();
 
         // Checked if the subscription was processed with our payment method.
-        if (wcs_get_objects_property($subscription, 'payment_method') !== 'payzensubscription') {
+        if ($subscription->get_payment_method() !== 'payzensubscription') {
             return;
         }
 
@@ -375,7 +387,7 @@ class Payzen_WC_Subscriptions_Subscriptions_Handler implements Payzen_Subscripti
         list($subscription) = func_get_args();
 
         // Checked if the subscription was processed with our payment method.
-        if (wcs_get_objects_property($subscription, 'payment_method') !== 'payzensubscription') {
+        if ($subscription->get_payment_method() !== 'payzensubscription') {
             return;
         }
 

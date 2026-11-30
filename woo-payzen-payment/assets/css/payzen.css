@@ -15,7 +15,7 @@ button.kr-popin-button {
 .blockUI::before {
     content: '';
     background: url("../images/loading.gif");
-    animation: '';
+    animation: none;
     width: 24px;
     height: 24px;
     cursor: none;
@@ -50,4 +50,8 @@ div.kr-smart-form-list-section-name {
 
 #order_review:not(.woocommerce-checkout-review-order) .payment_method_payzensubscription div {
     display: none !important;
+}
+
+img.kr-header-logo {
+   margin: 2px 0 0 !important;
 }

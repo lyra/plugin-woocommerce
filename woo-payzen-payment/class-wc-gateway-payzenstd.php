@@ -1095,7 +1095,6 @@ class WC_Gateway_PayzenStd extends WC_Gateway_Payzen
                                     if (options.data.indexOf('payment_method=" . $this->id . "') == -1) {
                                         return;
                                     }
-                                    jQuery('.kr-form-error').html('');
                                     var newData = options.data;
                                     options.success = function(data, status, jqXHR) {
                                         if (typeof data === 'string') { // For backward compatibility.
@@ -1169,7 +1168,6 @@ class WC_Gateway_PayzenStd extends WC_Gateway_Payzen
                                         if (result !== 'success') {
                                             return response;
                                         }
-                                        jQuery('.kr-form-error').html('');
                                         // Unblock screen.
                                         jQuery('form.checkout').unblock();
                                         " . $check_smart_button_js . "

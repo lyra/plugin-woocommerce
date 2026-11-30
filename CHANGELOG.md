@@ -1,4 +1,9 @@
-=1.8.4, 2026-10-27:
+= 1.19.0, 2026-11-30 =
+* Bug fix: Fixed error handling for payment by embedded fields.
+* Bug fix: Fixed the cart logo display in pop-in mode when using embedded fields.
+* Added compatibility with WooCommerce Subscriptions 9.x versions.
+
+= 1.18.4, 2026-10-27 =
 * Bug fix: Fix double online refund for "Other payment means" payments.
 * Added compatibility with WooCommerce 11.x versions.
 

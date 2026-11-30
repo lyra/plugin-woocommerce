@@ -168,8 +168,6 @@ var processPayment = async function (payload) {
         return true;
     }
 
-    jQuery('.kr-form-error').html('');
-
     var formToken = getFormToken(payload);
     if (! formToken) {
         return {

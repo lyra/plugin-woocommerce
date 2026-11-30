@@ -292,7 +292,7 @@ class WC_Gateway_PayzenWcsSubscription extends WC_Gateway_PayzenStd
     {
         parent::payzen_fill_request($order);
 
-        $order_id = wcs_get_objects_property($order, 'id');
+        $order_id = $order->get_id();
 
         $old_payment_method = get_transient($this->id . '_change_payment_' . $order_id);
         $is_payment_change = $old_payment_method ? true : false;
