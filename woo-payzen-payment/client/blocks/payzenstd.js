@@ -179,8 +179,6 @@ var processPayment = async function (payload) {
         return true;
     }
 
-    jQuery('.kr-form-error').html('');
-
     document.cookie = PAYMENT_METHOD_NAME + '_force_redir=; Max-Age=0; path=/; domain=' + location.host;
     document.cookie = 'payzen_use_identifier=; Max-Age=0; path=/; domain=' + location.host;
 

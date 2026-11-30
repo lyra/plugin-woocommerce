@@ -2,10 +2,10 @@
 Contributors: Lyra Network, Alsacréations
 Tags: payment, PayZen, gateway, checkout, credit card, bank card, e-commerce
 Requires at least: 3.5
-Tested up to: 7.0
+Tested up to: 7.1
 WC requires at least: 2.0
-WC tested up to: 11.2
-Stable tag: 1.18.4
+WC tested up to: 11.3
+Stable tag: 1.19.0
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -42,7 +42,12 @@ The payment plugin has the following features:
 
 == Changelog ==
 
-=1.8.4, 2026-10-27:
+= 1.19.0, 2026-11-30 =
+* Bug fix: Fixed error handling for payment by embedded fields.
+* Bug fix: Fixed the cart logo display in pop-in mode when using embedded fields.
+* Added compatibility with WooCommerce Subscriptions 9.x versions.
+
+= 1.18.4, 2026-10-27 =
 * Bug fix: Fix double online refund for "Other payment means" payments.
 * Added compatibility with WooCommerce 11.x versions.
 

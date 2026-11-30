@@ -69,7 +69,7 @@ class PayzenSubscriptionTools
             return;
         }
 
-        if (wcs_get_objects_property($subscription, 'payment_method') !== $this->method_id) {
+        if ($subscription->get_payment_method() !== $this->method_id) {
             // Update payment method in subscription.
             if (method_exists($subscription, 'set_payment_method')) {
                 $subscription->set_payment_method($this);

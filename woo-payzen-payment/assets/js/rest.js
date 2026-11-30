@@ -20,16 +20,7 @@ jQuery(function() {
     if (typeof IDENTIFIER_FORM_TOKEN !== "undefined") {
         payzenUpdateFormToken(true);
     }
-
-    setTimeout(function() {
-        jQuery('.kr-payment-button').click(function(e) {
-            jQuery('.kr-form-error').html('');
-        });
-    }, 0);
 });
-
-var PAYZEN_DFAULT_MESSAGES = ['CLIENT_300', 'CLIENT_304', 'CLIENT_502', 'PSP_539']; // Use default messages for these errors.
-var PAYZEN_EXPIRY_ERRORS = ['PSP_108', 'PSP_136', 'PSP_649'];
 
 var payzenInitRestEvents = function(KR) {
     KR.onError(function(e) {
@@ -37,23 +28,6 @@ var payzenInitRestEvents = function(KR) {
         jQuery('form.checkout').removeClass('processing').unblock();
         jQuery('#order_review').unblock();
 
-        var msg = '';
-        if (PAYZEN_DFAULT_MESSAGES.indexOf(e.errorCode) > -1) {
-            msg = e.errorMessage;
-            var endsWithDot = (msg.lastIndexOf('.') == (msg.length - 1) && msg.lastIndexOf('.') >= 0);
-
-            msg += (endsWithDot ? '' : '.');
-        } else {
-            msg = payzenTranslate(e.errorCode);
-        }
-
-        // Expiration errors, display a link to refresh the page.
-        if (PAYZEN_EXPIRY_ERRORS.indexOf(e.errorCode) >= 0) {
-            msg += ' <a href="#" onclick="window.location.reload(); return false;">'
-                + payzenTranslate('RELOAD_LINK') + '</a>';
-        }
-
-        jQuery('.kr-form-error').html('<span style="color: red;"><span>' + msg + '</span></span>');
         jQuery('ul.payzenstd-view-bottom').show();
 
         // Reset WooCommerce Blocks checkout state so the button is clickable again.
@@ -73,10 +47,6 @@ var payzenInitRestEvents = function(KR) {
                 payzenResetWCBlocksCheckout();
             }
         }
-    });
-
-    KR.onFocus(function(e) {
-        jQuery('.kr-form-error').html('');
     });
 
     KR.wallet.onPaymentTokenDeleted(function(callback) {
