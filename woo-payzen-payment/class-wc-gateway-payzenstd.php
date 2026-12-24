@@ -25,6 +25,7 @@ class WC_Gateway_PayzenStd extends WC_Gateway_Payzen
     protected $payzen_countries = array();
     protected $payzen_currencies = array();
     protected $payzen_other_payment_methods;
+    private $payzen_order_pay_redirect;
 
     public function __construct()
     {
@@ -93,9 +94,6 @@ class WC_Gateway_PayzenStd extends WC_Gateway_Payzen
 
         // Rest payment generate token.
         add_action('woocommerce_api_wc_gateway_' . $this->id . '_form_token', array($this, 'payzen_refresh_form_token'));
-
-        // Set payment method in for orders created from BO.
-        add_action('woocommerce_api_wc_gateway_payzen_process_order', array($this, 'process_order_payment'));
 
         // Adding JS to load REST libs.
         add_action('wp_head', array($this, 'payzen_rest_head_script'));
@@ -210,8 +208,9 @@ class WC_Gateway_PayzenStd extends WC_Gateway_Payzen
 
         if ($this->icon) {
             $icon = '<img style="max-width: 85px; max-height: 30px;" src="';
-            $icon .= class_exists('WC_HTTPS') ? WC_HTTPS::force_https_url($this->icon) : $woocommerce->force_ssl($this->icon);
-            $icon .= '" alt="' . $this->get_title() . '" />';
+            $icon_url = class_exists('WC_HTTPS') ? WC_HTTPS::force_https_url($this->icon) : $woocommerce->force_ssl($this->icon);
+            $icon .= esc_url($icon_url);
+            $icon .= '" alt="' . esc_attr($this->get_title()) . '" />';
         }
 
         return apply_filters('woocommerce_gateway_icon', $icon, $this->id);
@@ -232,7 +231,9 @@ class WC_Gateway_PayzenStd extends WC_Gateway_Payzen
         }
 
         $title = stripslashes($title);
-        return apply_filters('woocommerce_gateway_title', $title, $this->id);
+        $title = apply_filters('woocommerce_gateway_title', $title, $this->id);
+
+        return sanitize_text_field($title);
     }
 
     /**
@@ -932,8 +933,6 @@ class WC_Gateway_PayzenStd extends WC_Gateway_Payzen
         }
 
         $can_pay_by_alias = $this->use_wallet() ? false : $this->can_use_alias($cust_id, true) && $this->get_cust_identifier($cust_id);
-        $process_order_url = add_query_arg('wc-api', 'WC_Gateway_Payzen_Process_Order', home_url('/'));
-
         $html = '';
         $force_redir = false;
         $option = $this->get_option('card_data_mode');
@@ -1053,33 +1052,75 @@ class WC_Gateway_PayzenStd extends WC_Gateway_Payzen
 
                 if ($order = self::order_created_from_bo()) {
                     $html .= '<script type="text/javascript">';
+                    if ($this->id === 'payzenstd' && $this->is_embedded_payment()) {
+                        $error_message = $this->payzen_json_encode(__('Unable to process payment. Please try again.', 'woo-payzen-payment'), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
+                        $html .= "var payzenOrderPayProcessing = false;";
+                    }
                     $html .= "jQuery('#order_review').on('submit', function(e) {
                         if (! jQuery('#payment_method_" . $this->id . "').is(':checked')) {
                             return true;
                         }
-                        e.preventDefault();
-                        // Unblock screen.
-                        jQuery.when().then(function(e) {
-                            jQuery('#order_review').unblock();
-                        });" . $check_smart_button_js . $validate_rest_form_js;
-
-                    if ($this->id == 'payzenstd') {
-                        $html .= "jQuery.ajax({
-                            method: 'POST',
-                            url: '" . $process_order_url . "',
-                            data: { 'payzen_order_id': ". self::get_order_property($order, 'id'). " },
-                            success: function(data) {
+                        e.preventDefault();";
+                    if ($this->id === 'payzenstd' && $this->is_embedded_payment()) {
+                        $html .= "
+                        if (payzenOrderPayProcessing) {
+                            return false;
+                        }
+                        payzenOrderPayProcessing = true;
+                        var form = jQuery('#order_review');
+                        var data = form.serializeArray();
+                        data.push({name: 'woocommerce_pay', value: '1'}, {name: 'payzen_order_pay_ajax', value: '1'});
+                        var controls = form.find('input[name=\"payment_method\"]:enabled, :submit:enabled');
+                        controls.prop('disabled', true);
+                        jQuery.ajax({
+                            url: form.attr('action') || window.location.href,
+                            type: 'POST',
+                            data: data,
+                            dataType: 'text'
+                        }).done(function(response) {
+                            var result;
+                            try {
+                                result = JSON.parse(response);
+                            } catch (error) {
+                                result = null;
+                            }
+                            if (result && result.success === true) {
+                                if (result.data && result.data.redirect) {
+                                    window.location.href = result.data.redirect;
+                                    return;
+                                }
+                                form.unblock();" . $check_smart_button_js . $validate_rest_form_js . "
                                 return;
                             }
+                            var notices = jQuery(jQuery.parseHTML(response, document, false)).find('.woocommerce-error').first();
+                            form.find('.payzen_order_pay_error').remove();
+                            if (! notices.length) {
+                                notices = jQuery('<ul class=\"woocommerce-error\" role=\"alert\"></ul>')
+                                    .append(jQuery('<li></li>').text(" . $error_message . "));
+                            }
+                            notices.addClass('payzen_order_pay_error').prependTo(form);
+                        }).fail(function() {
+                            form.find('.payzen_order_pay_error').remove();
+                            jQuery('<ul class=\"woocommerce-error payzen_order_pay_error\" role=\"alert\"></ul>')
+                                .append(jQuery('<li></li>').text(" . $error_message . ")).prependTo(form);
+                        }).always(function() {
+                            controls.prop('disabled', false);
+                            payzenOrderPayProcessing = false;
+                            form.removeClass('processing').unblock();
                         });";
+                    } else {
+                        $html .= "
+                        jQuery.when().then(function() {
+                            jQuery('#order_review').unblock();
+                        });" . $check_smart_button_js . $validate_rest_form_js;
                     }
-
                     $html .= "});";
                     $html .= "</script>";
                     break;
                 }
 
                 $form_token_url = add_query_arg('wc-api', 'WC_Gateway_' . ucfirst($this->id) . '_Form_Token', home_url('/'));
+                $form_token_nonce = $this->payzen_json_encode(wp_create_nonce('woocommerce_payzen_refresh_form_token_' . $woocommerce->session->get_customer_id()));
 
                 $html .= '<script type="text/javascript">';
                 $html .= "var savedData = false;";
@@ -1123,20 +1164,31 @@ class WC_Gateway_PayzenStd extends WC_Gateway_Payzen
                                         } else {
                                             // Data in checkout page has changed we need to calculate token again to have correct information.
                                             var useIdentifier = jQuery('#payzen_use_identifier').length && jQuery('#payzen_use_identifier').val();
-                                            savedData = newData;
                                             jQuery.ajax({
                                                 method: 'POST',
                                                 url: '" . $form_token_url . "',
-                                                data: { 'use_identifier': useIdentifier },
-                                                success: function(data) {
-                                                    var parsed = JSON.parse(data);
+                                                data: { 'use_identifier': useIdentifier, 'nonce': " . $form_token_nonce . " },
+                                                success: function(tokenResponse) {
+                                                    var parsed;
+                                                    try {
+                                                        parsed = typeof tokenResponse === 'string' ? JSON.parse(tokenResponse) : tokenResponse;
+                                                    } catch (error) {
+                                                        payzenCheckoutTokenError();
+                                                        return;
+                                                    }
+                                                    if (! parsed || parsed.result !== 'success' || ! parsed.formToken) {
+                                                        payzenCheckoutTokenError();
+                                                        return;
+                                                    }
                                                     KR.setFormConfig({" . $sf_form_config_js . "language: PAYZEN_LANGUAGE, formToken: parsed.formToken}).then(function(v) {
                                                         var KR = v.KR;
+                                                        savedData = newData;
                                                         if (registerCard) {
                                                             jQuery('input[name=\"kr-do-register\"]').attr('checked','checked');
                                                         }" . $validate_rest_form_js . "
-                                                    });
-                                                }
+                                                    }).catch(payzenCheckoutTokenError);
+                                                },
+                                                error: payzenCheckoutTokenError
                                             });
                                         }
                                         jQuery(window).unbind('beforeunload');
@@ -1184,23 +1236,46 @@ class WC_Gateway_PayzenStd extends WC_Gateway_Payzen
                                         } else {
                                             // Data in checkout page has changed we need to calculate token again to have correct information.
                                             var useIdentifier = jQuery('#payzen_use_identifier').length && jQuery('#payzen_use_identifier').val();
-                                            savedData = data;
+                                            var tokenRefreshFailed = false;
+                                            var tokenConfigured;
                                             jQuery.ajax({
                                                 method: 'POST',
                                                 url: '" . $form_token_url . "',
-                                                data: { 'use_identifier': useIdentifier },
+                                                data: { 'use_identifier': useIdentifier, 'nonce': " . $form_token_nonce . " },
                                                 async: false,
-                                                success: function(data) {
-                                                    var parsed = JSON.parse(data);
-                                                    KR.setFormConfig({" . $sf_form_config_js . "language: PAYZEN_LANGUAGE, formToken: parsed.formToken}).then(function(v) {
+                                                success: function(tokenResponse) {
+                                                    var parsed;
+                                                    try {
+                                                        parsed = typeof tokenResponse === 'string' ? JSON.parse(tokenResponse) : tokenResponse;
+                                                    } catch (error) {
+                                                        tokenRefreshFailed = true;
+                                                        return;
+                                                    }
+                                                    if (! parsed || parsed.result !== 'success' || ! parsed.formToken) {
+                                                        tokenRefreshFailed = true;
+                                                        return;
+                                                    }
+                                                    tokenConfigured = KR.setFormConfig({" . $sf_form_config_js . "language: PAYZEN_LANGUAGE, formToken: parsed.formToken}).then(function(v) {
                                                         var KR = v.KR;
+                                                        savedData = data;
                                                         if (registerCard) {
                                                             jQuery('input[name=\"kr-do-register\"]').attr('checked','checked');
                                                         }
                                                         " . $validate_rest_form_js . "
                                                     });
-                                                }
+                                                },
+                                                error: function() { tokenRefreshFailed = true; }
                                             });
+                                            if (tokenRefreshFailed || ! tokenConfigured) {
+                                                payzenCheckoutTokenError();
+                                                throw new Error(payzenTranslate('INT_999'));
+                                            }
+                                            try {
+                                                await tokenConfigured;
+                                            } catch (error) {
+                                                payzenCheckoutTokenError();
+                                                throw error;
+                                            }
                                         }
                                         jQuery(window).unbind('beforeunload');
                                         return response;
@@ -1517,6 +1592,7 @@ class WC_Gateway_PayzenStd extends WC_Gateway_Payzen
         $jsVars .= 'window.PAYZEN_GROUPING_THRESHOLD = "' . (is_numeric($groupingThreshold) ? $groupingThreshold : 'false') . '";';
         $jsVars .= 'window.PAYZEN_HIDE_SINGLE_BUTTON = new Boolean(' . $hide_single_payment_button . ');';
         $jsVars .= 'window.PAYZEN_DELETE_CARD_URL = "'. add_query_arg('wc-api', 'WC_Gateway_Payzen_Delete_Saved_Identifier', home_url('/')). '";';
+        $jsVars .= 'window.PAYZEN_DELETE_CARD_NONCE = ' . $this->payzen_json_encode(wp_create_nonce('payzen_delete_saved_identifier')) . ';';
 
         $show_add_payment_method_link = false;
         if (is_add_payment_method_page()) {
@@ -1931,30 +2007,29 @@ class WC_Gateway_PayzenStd extends WC_Gateway_Payzen
     {
         global $woocommerce;
 
+        $nonce = isset($_POST['nonce']) && is_string($_POST['nonce']) ? wp_unslash($_POST['nonce']) : '';
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST' || ! $woocommerce->session
+            || ! wp_verify_nonce($nonce, 'woocommerce_payzen_refresh_form_token_' . $woocommerce->session->get_customer_id())) {
+            wp_die(esc_html__('Invalid payment request.', 'woo-payzen-payment'), '', array('response' => 403));
+        }
+
         // Get order ID from session.
         $order_id = $woocommerce->session->get('order_awaiting_payment') ? $woocommerce->session->get('order_awaiting_payment') : $woocommerce->session->get('store_api_draft_order');
+        $order = $order_id ? wc_get_order($order_id) : false;
 
-        if (empty($order_id)) {
+        if (! $order) {
             $this->log("No order to pay.");
             $result = array('result' => 'error');
         } else {
-            $order = wc_get_order($order_id);
-
-            if (PayzenTools::is_hpos_enabled()) {
-                $order->update_meta_data(self::METHOD_ID, $this->id);
-                $order->save();
-            } else {
-                update_post_meta(self::get_order_property($order, 'id'), self::METHOD_ID, $this->id);
-            }
-
             // Set flag about use of saved identifier.
+            $use_identifier = isset($_POST['use_identifier']) && $_POST['use_identifier'] === 'true';
             if (isset($_POST['use_identifier'])) {
-                PayzenTools::set_transient($this->id . '_use_identifier_' . $order_id, $_POST['use_identifier'] === 'true');
+                PayzenTools::set_transient($this->id . '_use_identifier_' . $order_id, $use_identifier);
             }
 
             $this->payzen_fill_request($order);
 
-            if ($token = $this->get_form_token($order, $_POST['use_identifier'] === 'true')) {
+            if ($token = $this->get_form_token($order, $use_identifier)) {
                 $result = array('result' => 'success', 'formToken' => $token);
             } else {
                 $result = array('result' => 'error');
@@ -2017,6 +2092,24 @@ class WC_Gateway_PayzenStd extends WC_Gateway_Payzen
 
         // If ($_POST || $_COOKIE)['payzen_force_redir'] is set, force payment by redirection.
         if ($this->is_embedded_payment() && ! $force_redir) {
+            if ($this->id === 'payzenstd' && isset($_POST['woocommerce_pay']) && is_checkout_pay_page()) {
+                if (version_compare($woocommerce->version, '2.1.0', '<')) {
+                    $pay_url = add_query_arg('order', self::get_order_property($order, 'id'), add_query_arg('key', self::get_order_property($order, 'order_key'), get_permalink(woocommerce_get_page_id('pay'))));
+                } else {
+                    $pay_url = $order->get_checkout_payment_url();
+                }
+
+                if (isset($_POST['payzen_order_pay_ajax'])) {
+                    $this->payzen_order_pay_redirect = $pay_url;
+                    add_filter('wp_redirect', array($this, 'payzen_order_pay_ajax_response'), PHP_INT_MAX);
+                }
+
+                return array(
+                    'result' => 'success',
+                    'redirect' => $pay_url
+                );
+            }
+
             $order = wc_get_order($order_id);
             if ($order) {
                 $cached_form_token = $order->get_meta('_payzen_form_token', true);
@@ -2067,20 +2160,17 @@ class WC_Gateway_PayzenStd extends WC_Gateway_Payzen
         );
     }
 
-    /**
-     * Set payment method for orders created from BO.
-     **/
-    public function process_order_payment() {
-        global $woocommerce;
-
-        if (isset($_POST['payzen_order_id'])) {
-            $order = new WC_Order($_POST['payzen_order_id']);
-            $order->set_payment_method($this);
-            $order->save();
+    public function payzen_order_pay_ajax_response($location)
+    {
+        if ($location) {
+            if (ob_get_length()) {
+                ob_clean();
+            }
+            $redirect = $location === $this->payzen_order_pay_redirect ? null : wp_sanitize_redirect($location);
+            wp_send_json_success(array('redirect' => $redirect));
         }
 
-        @ob_clean();
-        die();
+        return $location;
     }
 
     protected function save_selected_card($order_id)

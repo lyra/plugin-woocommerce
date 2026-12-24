@@ -37,7 +37,7 @@ class WC_Gateway_Payzen extends WC_Payment_Gateway
 
     const CMS_IDENTIFIER = 'WooCommerce_2.x-11.x';
     const SUPPORT_EMAIL = 'https://payzen.io/fr-FR/support/';
-    const PLUGIN_VERSION = '1.19.0';
+    const PLUGIN_VERSION = '1.19.1';
     const GATEWAY_VERSION = 'V2';
 
     const METHOD_ID = 'payzen_method_id';
@@ -133,6 +133,21 @@ class WC_Gateway_Payzen extends WC_Payment_Gateway
         }
 
         return ($current_section === $this->id) || (strtolower($current_section) === strtolower(get_class($this)));
+    }
+
+    protected function payzen_is_authorized_gateway_toggle()
+    {
+        return defined('DOING_AJAX') && DOING_AJAX
+            && isset($_POST['action'], $_POST['gateway_id'])
+            && $_POST['action'] === 'woocommerce_toggle_gateway_enabled'
+            && $_POST['gateway_id'] === $this->id
+            && current_user_can('manage_woocommerce')
+            && check_ajax_referer('woocommerce-toggle-payment-gateway-enabled', 'security', false);
+    }
+
+    protected function payzen_json_encode($value, $flags = 0)
+    {
+        return function_exists('wp_json_encode') ? wp_json_encode($value, $flags) : json_encode($value, $flags);
     }
 
     protected function payzen_init()
@@ -359,7 +374,9 @@ class WC_Gateway_Payzen extends WC_Payment_Gateway
             $description = isset($description[get_locale()]) && $description[get_locale()] ? $description[get_locale()] : $description['en_US'];
         }
 
-        return apply_filters('woocommerce_gateway_description', $description, $this->id);
+        $description = apply_filters('woocommerce_gateway_description', stripslashes($description), $this->id);
+
+        return wp_kses_post($description);
     }
 
     /**
@@ -1033,15 +1050,28 @@ class WC_Gateway_Payzen extends WC_Payment_Gateway
                   </tr>';
         $html .= '</tbody></table>';
 
+        $json_flags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT;
+        $json_field_name = $this->payzen_json_encode($field_name, $json_flags);
         $html .= "\n" . '<script type="text/javascript">';
+        $html .= "\n" . 'function payzenEscapeHtml(value) {
+                            return String(value == null ? "" : value)
+                                .replace(/&/g, "&amp;")
+                                .replace(/</g, "&lt;")
+                                .replace(/>/g, "&gt;")
+                                .replace(/"/g, "&quot;")
+                                .replace(/\'/g, "&#39;");
+                         }
+                         function payzenJsAttribute(value) {
+                            return payzenEscapeHtml(JSON.stringify(String(value == null ? "" : value)));
+                         }';
         $html .= "\n" . 'jQuery(".' . $field_name . '_btn").click(function() {
-                            payzenAddOption("' . $field_name . '", ' . json_encode($record) . ');
+                            payzenAddOption(' . $json_field_name . ', ' . $this->payzen_json_encode($record, $json_flags) . ');
                          })';
 
         if (! empty($options)) {
             // Add already inserted lines.
             foreach ($options as $code => $option) {
-                $html .= "\n" . 'payzenAddOption("' . $field_name . '", ' . json_encode($option) . ', "' . $code . '");';
+                $html .= "\n" . 'payzenAddOption(' . $json_field_name . ', ' . $this->payzen_json_encode($option, $json_flags) . ', ' . $this->payzen_json_encode((string) $code, $json_flags) . ');';
             }
         }
 
@@ -1579,8 +1609,7 @@ class WC_Gateway_Payzen extends WC_Payment_Gateway
                 }
 
                 $cust_id = self::get_customer_property($woocommerce->customer, 'id');
-                delete_transient('payzen_account_token_data_' . $cust_id);
-                delete_transient('payzen_account_token_' . $cust_id);
+                PayzenTools::clear_account_form_token($cust_id);
 
                 $this->payzen_redirect(wc_get_account_endpoint_url('payment-methods'));
             }
@@ -1621,6 +1650,11 @@ class WC_Gateway_Payzen extends WC_Payment_Gateway
         // Order not processed yet or a failed payment (re-order).
         if ($this->is_new_order($order, $payzen_response->get('trans_id'), $payzen_response->get('sequence_number'))) {
             // Clear transients.
+            if ($token_session = $payzen_response->getExtInfo('checkout_token_session')) {
+                delete_transient('payzen_checkout_token_' . $token_session);
+                delete_transient('payzen_checkout_token_identifier_' . $token_session);
+            }
+
             delete_transient('payzen_token_data_' . $payzen_response->getExtInfo('session_id'));
             delete_transient('payzen_token_data_identifier_' . $payzen_response->getExtInfo('session_id'));
             delete_transient('payzen_token_' . $payzen_response->getExtInfo('session_id'));
@@ -2604,32 +2638,37 @@ class WC_Gateway_Payzen extends WC_Payment_Gateway
         global $woocommerce;
 
         if (! is_user_logged_in()) {
-            return;
+            wp_die(esc_html__('You must be logged in.', 'woo-payzen-payment'), '', array('response' => 403));
         }
 
         $cust_id = self::get_customer_property($woocommerce->customer, 'id');
+        $sub_modules = array('payzenstd', 'payzensepa', 'payzensubscription', 'payzenwcssubscription');
 
-        if (isset($_POST['token']) && $_POST['token']) {
-            delete_transient('payzen_account_token_data_' . $cust_id);
-            delete_transient('payzen_account_token_' . $cust_id);
+        $nonce = isset($_POST['nonce']) && is_string($_POST['nonce']) ? wp_unslash($_POST['nonce']) : '';
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST' || ! wp_verify_nonce($nonce, 'payzen_delete_saved_identifier')) {
+            wp_die(esc_html__('Invalid payment method deletion request.', 'woo-payzen-payment'), '', array('response' => 403));
+        }
 
-            $sub_modules = array('payzenstd', 'payzensepa', 'payzensubscription', 'payzenwcssubscription');
+        if (isset($_POST['token']) && is_string($_POST['token']) && $_POST['token']) {
+            PayzenTools::clear_account_form_token($cust_id);
+
             foreach ($sub_modules as $id) {
-                if ($_POST['token'] == $this->get_cust_identifier($cust_id, $id)) {
+                if (wp_unslash($_POST['token']) === $this->get_cust_identifier($cust_id, $id)) {
                     $this->delete_identifier_attributes($cust_id, $id);
                     break;
                 }
             }
-         } elseif (isset($_GET['delete-saved-card']) && $_GET['delete-saved-card']) {
-             $id = $_GET['delete-saved-card'];
+        } elseif (isset($_POST['delete-saved-card']) && is_string($_POST['delete-saved-card'])) {
+            $id = wp_unslash($_POST['delete-saved-card']);
+            $saved_identifier = in_array($id, $sub_modules, true) ? $this->get_cust_identifier($cust_id, $id) : false;
 
-             if (! $saved_identifier = $this->get_cust_identifier($cust_id, $id)) {
+            if (! $saved_identifier) {
                 $this->log("Error: Customer {$woocommerce->customer->get_billing_email()} doesn't have a saved identifier for \"{$id}\" submodule");
                 wp_safe_redirect(wc_get_account_endpoint_url('payment-methods'));
                 exit();
-             }
+            }
 
-             $this->delete_identifier_online($saved_identifier, $cust_id, $id);
+            $this->delete_identifier_online($saved_identifier, $cust_id, $id);
         }
 
         wp_safe_redirect(wc_get_account_endpoint_url('payment-methods'));
@@ -2722,6 +2761,11 @@ class WC_Gateway_Payzen extends WC_Payment_Gateway
         } else {
             $sub_modules[] = 'payzenstd';
         }
+
+        wp_enqueue_script('payzen-delete-saved-card', WC_PAYZEN_PLUGIN_URL . 'assets/js/delete-saved-card.js', array(), self::PLUGIN_VERSION, true);
+        wp_localize_script('payzen-delete-saved-card', 'payzenDeleteSavedCard', array(
+            'nonce' => wp_create_nonce('payzen_delete_saved_identifier')
+        ));
 
         foreach ($sub_modules as $id) {
             $saved_masked_pan = get_user_meta((int) $cust_id, $id . '_masked_pan', true);

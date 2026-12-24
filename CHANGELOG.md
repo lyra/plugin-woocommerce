@@ -1,3 +1,13 @@
+= 1.19.1, 2026-12-24 =
+* Bug fix: Fixed form token and payment data management in WooCommerce legacy checkout.
+* Bug fix: Reject empty signature keys during IPN/return hash validation.
+* Bug fix: Fixed amount conversion to integer.
+* Bug fix: Fixed unauthorized changes to order payment methods.
+* Bug fix: Fixed request validation for form token refresh.
+* Bug fix: Fixed request validation for saved card deletion.
+* Bug fix: Fixed authorization checks for subscription payment methods activation.
+* Bug fix: Sanitize payment descriptions and labels.
+
 = 1.19.0, 2026-11-30 =
 * Bug fix: Fixed error handling for payment by embedded fields.
 * Bug fix: Fixed the cart logo display in pop-in mode when using embedded fields.

@@ -24,7 +24,7 @@ class WC_Gateway_PayzenOther extends WC_Gateway_PayzenStd
     public function __construct($payment_code, $payment_title)
     {
         $this->payment_code = $payment_code;
-        $this->payment_title = $payment_title;
+        $this->payment_title = sanitize_text_field($payment_title);
 
         // To use common methods.
         $this->regrouped_other_payments = new WC_Gateway_PayzenRegroupedOther(false);

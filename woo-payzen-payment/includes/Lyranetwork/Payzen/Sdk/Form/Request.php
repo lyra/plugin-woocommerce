@@ -202,6 +202,7 @@ class Request
         $this->addField('vads_url_refused', 'Refused URL', $ans127, false);
         $this->addField('vads_url_return', 'Return URL', $ans127, false);
         $this->addField('vads_url_success', 'Success URL', $ans127, false);
+        $this->addField('vads_url_check', 'Check URL', $ans255, false);
         $this->addField('vads_user_info', 'User info', $ans255);
         $this->addField('vads_validation_mode', 'Validation mode', '#^[01]?$#u', false, 1);
         $this->addField('vads_version', 'Gatway version', '#^V2$#u', true, 2);

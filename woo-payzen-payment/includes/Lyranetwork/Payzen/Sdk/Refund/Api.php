@@ -95,12 +95,22 @@ class Api {
 
         // Get currency.
         $currency = PayzenApi::findCurrencyByAlphaCode($orderInfo->getOrderCurrencyIsoCode(), $whiteLabel);
-        $amount = round($amount, $currency->getDecimals());
-        $amountInCents = $currency->convertAmountToInteger($amount);
-
-        $this->refundProcessor->log("Start refund of {$amount} {$orderInfo->getOrderCurrencySign()} for order #{$orderInfo->getOrderId()} on payment gateway.", 'INFO');
 
         try {
+            $amountInCents = $currency->convertAmountToInteger($amount);
+            if ($amountInCents === false) {
+                throw new \Exception($this->refundProcessor->translate('Invalid refund amount.'));
+            }
+
+            if (is_string($amount)) {
+                $amount = str_replace(',', '.', trim($amount));
+            }
+
+            $amount = round($amount, $currency->getDecimals());
+            $amountInCents = $currency->convertAmountToInteger($amount);
+
+            $this->refundProcessor->log("Start refund of {$amount} {$orderInfo->getOrderCurrencySign()} for order #{$orderInfo->getOrderId()} on payment gateway.", 'INFO');
+
             // Get payment details of all transactions, including ones in unpaid status to manage refund of split payment.
             $getPaymentDetails = $this->getPaymentDetails($orderInfo);
 
