@@ -29,9 +29,6 @@ var smartbuttonAll = false;
 var hideSmart = payzen_data?.hide_smartbutton && (payzen_data?.hide_smartbutton === 'true');
 var hideButton = false;
 
-var savedData = false;
-var newData = null;
-
 const Content = (props) => {
     const { eventRegistration } = props || {};
     const { onCheckoutSuccess } = eventRegistration || {};
@@ -211,16 +208,31 @@ var processPayment = async function (payload) {
                 };
             }
 
-            var v = await KR.setFormConfig({
-                formToken: formToken
-            })
+            var v;
+            try {
+                v = await KR.setFormConfig({
+                    formToken: formToken
+                });
+            } catch {
+                return {
+                    type: 'error',
+                    message: __('Unable to initialise the payment form.', 'woo-payzen-payment')
+                };
+            }
+
+            if (! v || ! v.KR) {
+                return {
+                    type: 'error',
+                    message: __('Unable to initialise the payment form.', 'woo-payzen-payment')
+                };
+            }
 
             KR = v.KR;
 
             if (! useIdentifier && ! popin && ! hideButton && ! hideSmart) {
                 return validateKR(KR);
             } else {
-                submitForm(KR, popin, useIdentifier);
+                submitKR(KR, popin);
                 break;
             }
 
@@ -238,26 +250,7 @@ var getFormToken = function (payload) {
     return formToken;
 };
 
-var submitForm = function (KR, popin = false, useIdentifier = false) {
-    jQuery.ajaxPrefilter(function(options, originalOptions, jqXHR) {
-        newData = options.data;
-    });
-
-    var registerCard = jQuery('input[name="kr-do-register"]').is(':checked');
-
-    if (savedData && (newData === savedData)) {
-        // Data in checkout page has not changed, no need to calculate token again.
-        submitKR(KR, popin);
-    } else {
-        if (jQuery('div.wc-block-components-validation-error')[0]) {
-            return true;
-        }
-
-        return submitKR(KR, popin);
-    }
-};
-
-var submitKR = function (KR, popin) {
+var submitKR = function (KR, popin = false) {
     if (jQuery('div.wc-block-components-validation-error')[0]) {
         return true;
     }
@@ -295,7 +288,7 @@ var submitKR = function (KR, popin) {
 
 var validateKR = function(KR) {
     KR.validateForm().then(function(v) {
-        submitForm(v.KR);
+        submitKR(v.KR);
     }).catch(function(v) {
         // Display error message.
         var result = v.result;

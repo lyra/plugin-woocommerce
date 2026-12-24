@@ -12,6 +12,23 @@
  * REST API JS tools.
  */
 
+var payzenLegacyCheckoutTokenReady = false;
+
+var payzenCheckoutTokenError = function() {
+    var checkout = jQuery('form.checkout');
+
+    payzenLegacyCheckoutTokenReady = false;
+
+    checkout.removeClass('processing').unblock();
+    jQuery(window).unbind('beforeunload');
+    jQuery('#payzen_rest_processing').hide();
+    jQuery('ul.payzenstd-view-top li.block, ul.payzenstd-view-bottom').show();
+    jQuery('<ul class="woocommerce-error" role="alert"></ul>')
+        .append(jQuery('<li></li>').text(payzenTranslate('INT_999')))
+        .prependTo(checkout);
+    checkout.trigger('checkout_error');
+};
+
 jQuery(function() {
     if ((typeof PAYZEN_HIDE_ADD_PAYMENT_LINK !== "undefined") && (PAYZEN_HIDE_ADD_PAYMENT_LINK != true)) {
        jQuery(".woocommerce-MyAccount-content a.button:not(.delete)").hide();
@@ -36,6 +53,13 @@ var payzenInitRestEvents = function(KR) {
         }
     });
 
+    KR.onPopinClosed(function(e) {
+        // Reset WooCommerce Blocks checkout state so the button is clickable again.
+        if (typeof payzenResetWCBlocksCheckout === 'function') {
+            payzenResetWCBlocksCheckout();
+        }
+    });
+
     KR.onOrderUpdate(function(callback) {
         if (callback._name && callback._name === 'billingPartialPayment') {
             jQuery('#payzen_rest_processing').css('display', 'none');
@@ -53,15 +77,19 @@ var payzenInitRestEvents = function(KR) {
         jQuery.ajax({
             method: "POST",
             url: PAYZEN_DELETE_CARD_URL,
-            data: { "token": callback.token },
+            data: { "token": callback.token, "nonce": PAYZEN_DELETE_CARD_NONCE },
             success: function() {
                 console.log("Card token deleted successfully.");
+            },
+            error: function() {
+                console.error("Card token could not be deleted locally.");
             }
         });
     });
 };
 
 var payzenDrawRestPaymentFields = function(formToken, first) {
+    payzenLegacyCheckoutTokenReady = false;
     var cardsForm = "";
 
     if (PAYZEN_CARDS_FORM == true) {
@@ -75,7 +103,7 @@ var payzenDrawRestPaymentFields = function(formToken, first) {
     }
 
     var sfStyle = (PAYZEN_HIDE_SINGLE_BUTTON == true) ? 'style="width: 100%;"' : '';
-    var fields = '<div class="' + PAYZEN_KR_MODE + '" ' + PAYZEN_SINGLE_PAYMENT_BUTTON_MODE + ' ' + PAYZEN_SINGLE_PAYMENT_BUTTON_MODE + ' ' + PAYZEN_SF_EXTENDED_MODE + ' ' + PAYZEN_POPIN_ATTR + ' ' + sfStyle + ' > ' + cardsForm + ' <div class="kr-form-error"></div> <div id="payzen_rest_processing" class="kr-field processing" style="display: none; border: none; z-index: -1;"> <div style="background-image: url(' + PAYZEN_IMG_URL + '); margin: 0 auto; display: block; height: 35px; background-position: center; background-repeat: no-repeat; background-size: 35px;"></div></div></div>';
+    var fields = '<div class="' + PAYZEN_KR_MODE + '" ' + PAYZEN_SINGLE_PAYMENT_BUTTON_MODE + ' ' + PAYZEN_SF_EXTENDED_MODE + ' ' + PAYZEN_POPIN_ATTR + ' ' + sfStyle + ' > ' + cardsForm + ' <div class="kr-form-error"></div> <div id="payzen_rest_processing" class="kr-field processing" style="display: none; border: none; z-index: -1;"> <div style="background-image: url(' + PAYZEN_IMG_URL + '); margin: 0 auto; display: block; height: 35px; background-position: center; background-repeat: no-repeat; background-size: 35px;"></div></div></div>';
 
     if (jQuery("#payzenstd_rest_wrapper").length) {
         jQuery("#payzenstd_rest_wrapper").html(fields);

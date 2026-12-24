@@ -187,10 +187,19 @@ class PayzenRestTools
 
     public static function checkHash($data, $key)
     {
+        if (! is_string($key) || $key === '') {
+            return false;
+        }
+
+        if (! is_array($data) || ! self::checkResponse($data)
+            || ! is_string($data['kr-answer']) || ! is_string($data['kr-hash'])) {
+            return false;
+        }
+
         $supported_sign_algos = array('sha256_hmac');
 
         // Check if the hash algorithm is supported.
-        if (! in_array($data['kr-hash-algorithm'], $supported_sign_algos)) {
+        if (! in_array($data['kr-hash-algorithm'], $supported_sign_algos, true)) {
             return false;
         }
 
@@ -199,8 +208,7 @@ class PayzenRestTools
 
         $hash = hash_hmac('sha256', $kr_answer, $key);
 
-        // Return true if calculated hash and sent hash are the same.
-        return ($hash === $data['kr-hash']);
+        return hash_equals($hash, $data['kr-hash']);
     }
 
     public static function checkResponse($data)

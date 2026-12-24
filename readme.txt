@@ -5,7 +5,7 @@ Requires at least: 3.5
 Tested up to: 7.1
 WC requires at least: 2.0
 WC tested up to: 11.3
-Stable tag: 1.19.0
+Stable tag: 1.19.1
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -41,6 +41,16 @@ The payment plugin has the following features:
 5. PayZen payment page.
 
 == Changelog ==
+
+= 1.19.1, 2026-12-24 =
+* Bug fix: Fixed form token and payment data management in WooCommerce legacy checkout.
+* Bug fix: Reject empty signature keys during IPN/return hash validation.
+* Bug fix: Fixed amount conversion to integer.
+* Bug fix: Fixed unauthorized changes to order payment methods.
+* Bug fix: Fixed request validation for form token refresh.
+* Bug fix: Fixed request validation for saved card deletion.
+* Bug fix: Fixed authorization checks for subscription payment methods activation.
+* Bug fix: Sanitize payment descriptions and labels.
 
 = 1.19.0, 2026-11-30 =
 * Bug fix: Fixed error handling for payment by embedded fields.

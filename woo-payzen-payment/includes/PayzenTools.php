@@ -230,6 +230,29 @@ class PayzenTools
         return $features[$feature] ?? false;
     }
 
+    public static function get_session_token_key($prefix)
+    {
+        $session = WC()->session;
+        $session_id = $session ? $session->get_customer_id() : '';
+
+        return $session_id ? $prefix . hash('sha256', (string) $session_id) : null;
+    }
+
+    public static function get_account_token_key($customer_id)
+    {
+        return $customer_id > 0 ? 'payzen_account_token_' . $customer_id : null;
+    }
+
+    public static function clear_account_form_token($customer_id)
+    {
+        if ($key = self::get_account_token_key($customer_id)) {
+            delete_transient($key);
+        }
+
+        delete_transient('payzen_account_token_data_' . $customer_id);
+        delete_transient('payzen_account_token_' . $customer_id);
+    }
+
     public static function set_transient($transient, $value, $expiration = self::TRANSIENT_EXPIRATION)
     {
         return set_transient($transient, $value, $expiration);

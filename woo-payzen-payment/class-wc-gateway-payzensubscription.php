@@ -647,7 +647,7 @@ class WC_Gateway_PayzenSubscription extends WC_Gateway_PayzenStd
             return;
         }
 
-        if (isset($_POST['action']) && ($_POST['action'] == 'woocommerce_toggle_gateway_enabled') && isset($_POST['gateway_id']) && ($_POST['gateway_id'] == $this->id)) {
+        if ($this->payzen_is_authorized_gateway_toggle()) {
             $wcs_subscription_settings = get_option('woocommerce_payzenwcssubscription_settings', null);
             $wcs_subscription_enabled = is_array($wcs_subscription_settings) && isset($wcs_subscription_settings['enabled']) && ($wcs_subscription_settings['enabled'] == 'yes');
 

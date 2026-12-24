@@ -29,9 +29,6 @@ var smartbuttonAll = false;
 var hideSmart = payzen_data?.hide_smartbutton && (payzen_data?.hide_smartbutton === 'true');
 var hideButton = false;
 
-var savedData = false;
-var newData = null;
-
 const Content = (props) => {
     const { eventRegistration } = props || {};
     const { onCheckoutSuccess } = eventRegistration || {};
@@ -191,25 +188,6 @@ var processPayment = async function (payload) {
     if (! hideButton && ! hideSmart) {
         validateKR(KR);
     } else {
-        submitForm(KR);
-    }
-};
-
-var submitForm = function (KR) {
-    jQuery.ajaxPrefilter(function(options, originalOptions, jqXHR) {
-        newData = options.data;
-    });
-
-    var registerCard = jQuery('input[name="kr-do-register"]').is(':checked');
-
-    if (savedData && (newData === savedData)) {
-        // Data in checkout page has not changed, no need to calculate token again.
-        submitKR(KR);
-    } else {
-        if (jQuery('div.wc-block-components-validation-error')[0]) {
-            return true;
-        }
-
         submitKR(KR);
     }
 };
@@ -255,7 +233,7 @@ var submitKR = function (KR) {
 
 var validateKR = function(KR) {
     KR.validateForm().then(function(v) {
-        submitForm(v.KR);
+        submitKR(v.KR);
     }).catch(function(v) {
         // Display error message.
         var result = v.result;

@@ -208,16 +208,16 @@ class WC_Gateway_PayzenMulti extends WC_Gateway_PayzenStd
                     key = new Date().getTime();
                 }
 
-                var optionLine = '<tr id="' + fieldName + '_line_' + key + '">';
+                var optionLine = '<tr id="' + payzenEscapeHtml(fieldName + '_line_' + key) + '">';
                 jQuery.each(record, function(attr, value) {
                     var width = jQuery('#' + fieldName + '_table thead tr th.' + attr).width() - 5;
                     var inputName = fieldName + '[' + key + '][' + attr + ']';
 
                     optionLine += '<td style="padding: 0px;">';
-                    optionLine += '<input class="input-text regular-input" style="width: ' + width + 'px;" name="' + inputName + '" id="' + inputName + '" type="text" value="' + value + '">';
+                    optionLine += '<input class="input-text regular-input" style="width: ' + width + 'px;" name="' + payzenEscapeHtml(inputName) + '" id="' + payzenEscapeHtml(inputName) + '" type="text" value="' + value + '">';
                     optionLine += '</td>';
                 });
-                optionLine += '<td style="padding: 0px;"><input type="button" value="<?php echo __('Delete', 'woo-payzen-payment')?>" onclick="javascript: payzenDeleteOption(\'' + fieldName + '\', \'' + key + '\');"></td>';
+                optionLine += '<td style="padding: 0px;"><input type="button" value="<?php echo esc_attr__('Delete', 'woo-payzen-payment')?>" onclick="javascript: payzenDeleteOption(' + payzenJsAttribute(fieldName) + ', ' + payzenJsAttribute(key) + ');"></td>';
 
                 optionLine += '</tr>';
 
@@ -225,7 +225,7 @@ class WC_Gateway_PayzenMulti extends WC_Gateway_PayzenStd
             }
 
             function payzenDeleteOption(fieldName, key) {
-                jQuery('#' + fieldName + '_line_' + key).remove();
+                jQuery(document.getElementById(fieldName + '_line_' + key)).remove();
 
                 if (jQuery('#' + fieldName + '_table tbody tr').length == 1) {
                     jQuery('#' + fieldName + '_btn').css('display', '');
