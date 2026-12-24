@@ -428,7 +428,7 @@ class WC_Gateway_PayzenWcsSubscription extends WC_Gateway_PayzenStd
             return;
         }
 
-        if (isset($_POST['action']) && ($_POST['action'] == 'woocommerce_toggle_gateway_enabled') && isset($_POST['gateway_id']) && ($_POST['gateway_id'] == $this->id)) {
+        if ($this->payzen_is_authorized_gateway_toggle()) {
             $subscription_settings = get_option('woocommerce_payzensubscription_settings', null);
             $subscription_enabled = is_array($subscription_settings) && isset($subscription_settings['enabled']) && ($subscription_settings['enabled'] == 'yes');
 

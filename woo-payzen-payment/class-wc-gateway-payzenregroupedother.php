@@ -245,6 +245,18 @@ class WC_Gateway_PayzenRegroupedOther extends WC_Gateway_PayzenStd
             $smartformActivated = 'true';
         }
 
+        $card_options = '';
+        foreach ($cards as $key => $value) {
+            $card_options .= '<option value="' . esc_attr($key) . '">' . esc_html($value) . '</option>';
+        }
+
+        $countries = new WC_Countries();
+        $country_options = '';
+        foreach ($countries->get_allowed_countries() as $key => $value) {
+            $country_options .= '<option value="' . esc_attr($key) . '">' . esc_html($value) . '</option>';
+        }
+        $json_flags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT;
+
         ?>
         <script type="text/javascript">
         //<!--
@@ -261,7 +273,7 @@ class WC_Gateway_PayzenRegroupedOther extends WC_Gateway_PayzenStd
                     key = new Date().getTime();
                 }
 
-                var optionLine = '<tr id="' + fieldName + '_line_' + key + '">';
+                var optionLine = '<tr id="' + payzenEscapeHtml(fieldName + '_line_' + key) + '">';
 
                 // Reorder record elements.
                 if (fieldName === '<?php echo esc_attr($this->plugin_id . $this->id . '_extra_payment_means')?>') {
@@ -286,14 +298,13 @@ class WC_Gateway_PayzenRegroupedOther extends WC_Gateway_PayzenStd
                 jQuery.each(orderedRecord, function(attr, value) {
                     var width = jQuery('#' + fieldName + '_table thead tr th.' + attr).width() - 8;
                     var inputName = fieldName + '[' + key + '][' + attr + ']';
+                    var inputNameAttr = payzenEscapeHtml(inputName);
 
                     switch (attr) {
                         case 'payment_mean':
                             optionLine += '<td style="padding: 0px;">';
-                            optionLine += '<select style="width: ' + width + 'px;" name="' + inputName + '" id="' + inputName + '">';
-                            optionLine += '<?php foreach ($cards as $key => $value) {
-                                                    echo '<option value="' . $key . '">' . addslashes($value) . '</option>';
-                                                } ?>';
+                            optionLine += '<select style="width: ' + width + 'px;" name="' + inputNameAttr + '" id="' + inputNameAttr + '">';
+                            optionLine += <?php echo $this->payzen_json_encode($card_options, $json_flags); ?>;
 
                             optionLine = optionLine.replace('<option value="'+value+'"', '<option value="'+value+'" selected');
                             optionLine += '</td>';
@@ -301,14 +312,9 @@ class WC_Gateway_PayzenRegroupedOther extends WC_Gateway_PayzenStd
 
                         case 'countries':
                             optionLine += '<td style="padding: 0px;">';
-                            optionLine += '<div><select style="display:none; width: ' + width + 'px; height: 150px; background-color: white; padding: 2px;" name="' + inputName + '[]" id="' + inputName +
-                                         '" multiple="multiple" onblur="javascript:payzenDisplayMultiSelect(\'' + inputName + '\'); payzenDisplayLabel(\'' + inputName + '\');">';
-                            optionLine += '<?php
-                                                $countries = new WC_Countries();
-                                                $countries = $countries->get_allowed_countries();
-                                                foreach ($countries as $key => $value) {
-                                                    echo '<option value="' . $key . '">' . $value . '</option>';
-                                                } ?>';
+                            optionLine += '<div><select style="display:none; width: ' + width + 'px; height: 150px; background-color: white; padding: 2px;" name="' + inputNameAttr + '[]" id="' + inputNameAttr +
+                                         '" multiple="multiple" onblur="javascript:payzenDisplayMultiSelect(' + payzenJsAttribute(inputName) + '); payzenDisplayLabel(' + payzenJsAttribute(inputName) + ');">';
+                            optionLine += <?php echo $this->payzen_json_encode($country_options, $json_flags); ?>;
 
                                                 var labelValue = '';
                                                 jQuery.each(value, function(index, country) {
@@ -320,14 +326,14 @@ class WC_Gateway_PayzenRegroupedOther extends WC_Gateway_PayzenStd
                                                     labelValue = '<?php echo __('Click to add countries.', 'woo-payzen-payment')?>';
                                                 }
 
-                            optionLine += '</select><label style="width:100%;" id="label_' + inputName + '" onclick="javascript:payzenDisplayMultiSelect(\'' + inputName + '\');" >' + labelValue + '</label></div>';
+                            optionLine += '</select><label style="width:100%;" id="label_' + inputNameAttr + '" onclick="javascript:payzenDisplayMultiSelect(' + payzenJsAttribute(inputName) + ');" >' + payzenEscapeHtml(labelValue) + '</label></div>';
                             optionLine += '</td>';
                             break;
 
                         case 'validation_mode':
                             optionLine += '<td style="padding: 0px;">';
                             var disabled = (smartformActivated && (orderedRecord.integrated_mode === 'on')) ? 'disabled' : '';
-                            optionLine += '<select style="width: ' + width + 'px;" name="' + inputName + '" id="' + inputName + '" ' + disabled + '>';
+                            optionLine += '<select style="width: ' + width + 'px;" name="' + inputNameAttr + '" id="' + inputNameAttr + '" ' + disabled + '>';
                             optionLine += '<?php foreach ($this->get_validation_modes() as $key => $value) {
                                                     echo '<option value="' . $key . '">' . $value . '</option>';
                                                 } ?>';
@@ -339,7 +345,7 @@ class WC_Gateway_PayzenRegroupedOther extends WC_Gateway_PayzenStd
                             if (smartformActivated) {
                                 optionLine += '<td style="padding: 0px;">';
                                 var checked = (value === 'on') ? 'checked' : '';
-                                optionLine += '<input type="checkbox" name="' + inputName + '" id="' + inputName + '" ' + checked + ' onclick="javascript:payzenActivateFields(\'' + inputName + '\', \'' + orderedRecord.validation_mode + '\', \'' + orderedRecord.capture_delay + '\');" >';
+                                optionLine += '<input type="checkbox" name="' + inputNameAttr + '" id="' + inputNameAttr + '" ' + checked + ' onclick="javascript:payzenActivateFields(' + payzenJsAttribute(inputName) + ', ' + payzenJsAttribute(orderedRecord.validation_mode) + ', ' + payzenJsAttribute(orderedRecord.capture_delay) + ');" >';
                                 optionLine += '</td>';
                             }
 
@@ -347,7 +353,7 @@ class WC_Gateway_PayzenRegroupedOther extends WC_Gateway_PayzenStd
 
                         case 'send_cart_data':
                             optionLine += '<td style="padding: 0px;">';
-                            optionLine += '<select style="width: ' + width + 'px;" name="' + inputName + '" id="' + inputName + '">';
+                            optionLine += '<select style="width: ' + width + 'px;" name="' + inputNameAttr + '" id="' + inputNameAttr + '">';
                             optionLine += '<?php $options = array('n' => __('No', 'woo-payzen-payment'), 'y' => __('Yes', 'woo-payzen-payment'));
                                                 foreach ($options as $key => $value) {
                                                     echo '<option value="' . $key . '">' . $value . '</option>';
@@ -361,25 +367,25 @@ class WC_Gateway_PayzenRegroupedOther extends WC_Gateway_PayzenStd
                             optionLine += '<td style="padding: 0px;">';
                             var disabled = (smartformActivated && (orderedRecord.integrated_mode === 'on')) ? 'disabled' : '';
                             var captureDelayValue = (value == null || value == 'undefined') ? '' : value;
-                            optionLine += '<input class="input-text regular-input" style="width: ' + width + 'px;" name="' + inputName + '" id="' + inputName + '" type="text" value="' + captureDelayValue + '" ' + disabled + '>';
+                            optionLine += '<input class="input-text regular-input" style="width: ' + width + 'px;" name="' + inputNameAttr + '" id="' + inputNameAttr + '" type="text" value="' + payzenEscapeHtml(captureDelayValue) + '" ' + disabled + '>';
                             optionLine += '</td>';
                             break;
 
                         default:
                             optionLine += '<td style="padding: 0px;">';
-                            optionLine += '<input class="input-text regular-input" style="width: ' + width + 'px;" name="' + inputName + '" id="' + inputName + '" type="text" value="' + value + '">';
+                            optionLine += '<input class="input-text regular-input" style="width: ' + width + 'px;" name="' + inputNameAttr + '" id="' + inputNameAttr + '" type="text" value="' + payzenEscapeHtml(value) + '">';
                             optionLine += '</td>';
                     }
                 });
 
-                optionLine += '<td style="padding: 0px;"><input type="button" value="<?php echo __('Delete', 'woo-payzen-payment')?>" onclick="javascript: payzenDeleteOption(\'' + fieldName + '\', \'' + key + '\');"></td>';
+                optionLine += '<td style="padding: 0px;"><input type="button" value="<?php echo esc_attr__('Delete', 'woo-payzen-payment')?>" onclick="javascript: payzenDeleteOption(' + payzenJsAttribute(fieldName) + ', ' + payzenJsAttribute(key) + ');"></td>';
                 optionLine += '</tr>';
 
                 jQuery(optionLine).insertBefore('#' + fieldName + '_add');
             }
 
             function payzenDeleteOption(fieldName, key) {
-                jQuery('#' + fieldName + '_line_' + key).remove();
+                jQuery(document.getElementById(fieldName + '_line_' + key)).remove();
 
                 if (jQuery('#' + fieldName + '_table tbody tr').length == 1) {
                     jQuery('#' + fieldName + '_btn').css('display', '');
@@ -414,7 +420,7 @@ class WC_Gateway_PayzenRegroupedOther extends WC_Gateway_PayzenStd
                 select.style.display = 'none';
                 label.style.display = '';
                 var labelText = getLabelText(select);
-                label.innerHTML = labelText;
+                label.textContent = labelText;
             }
 
             function getLabelText(select) {
@@ -457,7 +463,8 @@ class WC_Gateway_PayzenRegroupedOther extends WC_Gateway_PayzenStd
                     continue;
                 } else {
                     $used_cards[] = $option['payment_mean'];
-                    if (! $option['label']) {
+                    $value[$code]['label'] = sanitize_text_field(wp_unslash($option['label']));
+                    if (! $value[$code]['label']) {
                         $cards = PayzenApi::getSupportedCardTypes(PayzenTools::get_white_label());
                         // Add extra means of payment to supported payment means.
                         $extra_cards = $this->get_option('extra_payment_means');
@@ -469,7 +476,7 @@ class WC_Gateway_PayzenRegroupedOther extends WC_Gateway_PayzenStd
                             }
                         }
 
-                        $value[$code]['label'] = sprintf(__('Payment with %s', 'woo-payzen-payment'), $cards[$option['payment_mean']]);
+                        $value[$code]['label'] = sanitize_text_field(sprintf(__('Payment with %s', 'woo-payzen-payment'), $cards[$option['payment_mean']]));
                     }
 
                 }
@@ -643,21 +650,23 @@ class WC_Gateway_PayzenRegroupedOther extends WC_Gateway_PayzenStd
         $html = '<div style="margin-bottom: 15px;" id="' . $this->id . '_display_available_other_payment_means">';
         foreach ($options as $code => $option) {
             $lower_payment_code = strtolower($option['payment_mean']);
+            $input_id = esc_attr($this->id . '_' . $lower_payment_code);
+            $payment_code = esc_attr($option['payment_mean']);
 
             $html .= '<div style="display: inline-block; margin: 10px;">';
             if (count($options) == 1) {
-                $html .= '<input type="hidden" id="' . $this->id . '_' . $lower_payment_code . '" name="' . $this->id . '_card_type" value="' . $option['payment_mean'] . '">';
+                $html .= '<input type="hidden" id="' . $input_id . '" name="' . esc_attr($this->id . '_card_type') . '" value="' . $payment_code . '">';
             } else {
-                $html .= '<input type="radio" id="' . $this->id . '_' . $lower_payment_code . '" name="' . $this->id . '_card_type" value="' . $option['payment_mean'] . '" style="vertical-align: middle;" '
+                $html .= '<input type="radio" id="' . $input_id . '" name="' . esc_attr($this->id . '_card_type') . '" value="' . $payment_code . '" style="vertical-align: middle;" '
                     . checked($code, $selected_option, false) . '>';
             }
 
-            $html .= '<label for="' . $this->id . '_' . $lower_payment_code . '" style="display: inline;">';
+            $html .= '<label for="' . $input_id . '" style="display: inline;">';
 
             $remote_logo = PayzenTools::get_white_label_url(self::LOGO_URL) . $lower_payment_code . '.png';
-            $html .= '<img src="' . $remote_logo . '"
-                       alt="' . $option['payment_mean'] . '"
-                       title="' . $option['label'] . '"
+            $html .= '<img src="' . esc_url($remote_logo) . '"
+                       alt="' . $payment_code . '"
+                       title="' . esc_attr($option['label']) . '"
                        style="vertical-align: middle; margin-left: 5px; max-height: 35px; display: unset;">';
             $html .= '</label>';
             $html .= '</div>';

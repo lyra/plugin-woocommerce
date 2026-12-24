@@ -31,15 +31,24 @@ class Currency
     }
 
     /**
-     * @param float $float
-     * @return int
+     * @param float|int|string $float
+     * @return int|false
      */
     public function convertAmountToInteger($float)
     {
         $coef = 10 ** $this->decimals;
 
-        $amount = $float * $coef;
-        return (int) (string) $amount; // Cast amount to string (to avoid rounding) than return it as int.
+        if (is_string($float)) {
+            $float = str_replace(',', '.', trim($float));
+        }
+
+        if (! is_numeric($float)) {
+            return false;
+        }
+
+        $amount = ((float) $float) * $coef;
+
+        return (int) (string) $amount;
     }
 
     /**

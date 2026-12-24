@@ -172,7 +172,7 @@ class WC_Gateway_PayzenFranfinance extends WC_Gateway_PayzenStd
                     key = new Date().getTime();
                 }
 
-                var optionLine = '<tr id="' + fieldName + '_line_' + key + '">';
+                var optionLine = '<tr id="' + payzenEscapeHtml(fieldName + '_line_' + key) + '">';
 
                 // Reorder record elements.
                 var orderedRecord = {
@@ -186,12 +186,13 @@ class WC_Gateway_PayzenFranfinance extends WC_Gateway_PayzenStd
                 jQuery.each(orderedRecord, function(attr, value) {
                     var width = jQuery('#' + fieldName + '_table thead tr th.' + attr).width() - 8;
                     var inputName = fieldName + '[' + key + '][' + attr + ']';
+                    var inputNameAttr = payzenEscapeHtml(inputName);
 
                     optionLine += '<td style="padding: 0px;">';
 
                     switch (attr) {
                         case 'count':
-                            optionLine += '<select style="width: ' + width + 'px;" name="' + inputName + '" id="' + inputName + '">';
+                            optionLine += '<select style="width: ' + width + 'px;" name="' + inputNameAttr + '" id="' + inputNameAttr + '">';
                             optionLine += '<?php $options = array('3' => '3x', '4' => '4x');
                                                 foreach ($options as $key => $value) {
                                                     echo '<option value="' . $key . '">' . $value . '</option>';
@@ -200,7 +201,7 @@ class WC_Gateway_PayzenFranfinance extends WC_Gateway_PayzenStd
                             break;
 
                         case 'fees':
-                            optionLine += '<select style="width: ' + width + 'px;" name="' + inputName + '" id="' + inputName + '">';
+                            optionLine += '<select style="width: ' + width + 'px;" name="' + inputNameAttr + '" id="' + inputNameAttr + '">';
                             optionLine += '<?php $options = array('-1' => sprintf(__('%s Back Office configuration', 'woo-payzen-payment'), self::BACKOFFICE_NAME), 'N' => __('Without fees', 'woo-payzen-payment'), 'Y' => __('With fees', 'woo-payzen-payment'));
                                                 foreach ($options as $key => $value) {
                                                     echo '<option value="' . $key . '">' . $value . '</option>';
@@ -210,20 +211,20 @@ class WC_Gateway_PayzenFranfinance extends WC_Gateway_PayzenStd
                             break;
 
                         default:
-                            optionLine += '<input class="input-text regular-input" style="width: ' + width + 'px;" name="' + inputName + '" id="' + inputName + '" type="text" value="' + value + '">';
+                            optionLine += '<input class="input-text regular-input" style="width: ' + width + 'px;" name="' + inputNameAttr + '" id="' + inputNameAttr + '" type="text" value="' + value + '">';
                     }
 
                     optionLine += '</td>';
                 });
 
-                optionLine += '<td style="padding: 0px;"><input type="button" value="<?php echo __('Delete', 'woo-payzen-payment')?>" onclick="javascript: payzenDeleteOption(\'' + fieldName + '\', \'' + key + '\');"></td>';
+                optionLine += '<td style="padding: 0px;"><input type="button" value="<?php echo esc_attr__('Delete', 'woo-payzen-payment')?>" onclick="javascript: payzenDeleteOption(' + payzenJsAttribute(fieldName) + ', ' + payzenJsAttribute(key) + ');"></td>';
                 optionLine += '</tr>';
 
                 jQuery(optionLine).insertBefore('#' + fieldName + '_add');
             }
 
             function payzenDeleteOption(fieldName, key) {
-                jQuery('#' + fieldName + '_line_' + key).remove();
+                jQuery(document.getElementById(fieldName + '_line_' + key)).remove();
 
                 if (jQuery('#' + fieldName + '_table tbody tr').length == 1) {
                     jQuery('#' + fieldName + '_btn').css('display', '');
